@@ -1,109 +1,90 @@
 # Inventory Management System
 
-A minimalist, single-admin **Inventory Management System** built with Next.js (App Router), TypeScript, Tailwind CSS, and MongoDB.
-
-> **Status:** 🚧 Project initialized — features are not built yet. See the [Roadmap](#8-roadmap).
+A minimalist, modern, single-admin **Inventory Management System** built with **Next.js 16 (App Router)**, **TypeScript**, **Tailwind CSS v4**, and **MongoDB (Mongoose)**.
 
 ---
 
-## Table of Contents
+## Features
 
-1. [Project Overview](#1-project-overview)
-2. [Tech Stack](#2-tech-stack)
-3. [Planned Folder Structure](#3-planned-folder-structure)
-4. [Prerequisites](#4-prerequisites)
-5. [Local Setup Instructions](#5-local-setup-instructions)
-6. [Environment Variables](#6-environment-variables)
-7. [Git & GitHub Workflow](#7-git--github-workflow)
-8. [Roadmap](#8-roadmap)
+- **Single-Admin Authentication** — Credential check against `.env.local` using timing-safe SHA-256 comparison, signed `jose` JWT stored in an `HttpOnly`, `SameSite=Lax`, `Secure` (in production) cookie, protected by Next.js `src/proxy.ts` and server-side API route wrappers.
+- **Dashboard (`/`)** — 4 KPI cards (Total Products, Inventory Cost/Retail Value, Low Stock Alerts, Total Suppliers), one-click `+1` / `+5` restock on low-stock items, and the 5 most recent stock movements.
+- **Inventory Management (`/inventory`)** — Full CRUD via slide-over drawers, debounced real-time search (Name, SKU, Category), dropdown filters (Category, Supplier, Stock Status), inline `-` / `qty` / `+` one-click stock buttons, and custom adjustment modal with reason & note.
+- **Supplier Management (`/suppliers`)** — Full CRUD, instant search by supplier name/contact/phone, and live count of linked inventory items.
+- **PDF Quotation Generator (`/quotations` & `/quotations/new`)** — Pick products from live MongoDB inventory, edit quantities/unit prices, auto-calculate subtotal/discount/tax/grand total, save with auto-generated `QT-YYYY-XXXX` numbers, and download crisp A4 PDFs via `jspdf` + `jspdf-autotable`.
+- **Stock Logs (`/logs`)** — Paginated, read-only audit trail searchable by item name and filterable by reason (`restock`, `sale`, `damaged`, `adjustment`, `return`).
 
 ---
 
-## 1. Project Overview
+## Tech Stack
 
-This app is designed for a **single administrator** who needs a fast, clean tool to manage stock. Planned features:
+| Layer           | Technology                                         |
+| --------------- | -------------------------------------------------- |
+| Framework       | Next.js 16.5 (App Router, Turbopack)               |
+| Language        | TypeScript 5                                       |
+| Styling         | Tailwind CSS v4 + `lucide-react` icons             |
+| Database        | MongoDB + Mongoose 9 (cached global connection)    |
+| Auth            | `jose` (HS256 JWT cookies) + Node `timingSafeEqual`|
+| Validation      | `zod` (shared client & server schemas)             |
+| PDF Export      | `jspdf` + `jspdf-autotable`                        |
 
-- **Inventory CRUD** — create, view, update, and delete products.
-- **Supplier CRUD** — manage supplier contact details and link them to products.
-- **Quick stock adjustments with logs** — increase/decrease stock in one click, with every change recorded in an audit log.
-- **Search & filter** — quickly find products by name, SKU, supplier, or stock level.
-- **PDF quotation generation** — build a quotation from inventory items and download it as a PDF.
+---
 
-## 2. Tech Stack
+## Project Structure
 
-| Layer            | Technology                                                    |
-| ---------------- | ------------------------------------------------------------- |
-| Framework        | [Next.js](https://nextjs.org/) 16 (App Router)                |
-| Language         | [TypeScript](https://www.typescriptlang.org/)                 |
-| Styling          | [Tailwind CSS](https://tailwindcss.com/) v4                   |
-| Database         | [MongoDB](https://www.mongodb.com/) via [Mongoose](https://mongoosejs.com/) |
-| Auth (sessions)  | [`jose`](https://github.com/panva/jose) — signed JWT cookies  |
-| Validation       | [`zod`](https://zod.dev/)                                     |
-| PDF generation   | [`jspdf`](https://github.com/parallax/jsPDF) + `jspdf-autotable` |
-| Icons            | [`lucide-react`](https://lucide.dev/)                         |
-| Linting          | ESLint (`eslint-config-next`)                                 |
-
-## 3. Planned Folder Structure
-
-```
+```text
 .
-├── public/                     # Static assets
 ├── src/
 │   ├── app/
-│   │   ├── (auth)/
-│   │   │   └── login/          # Login page
-│   │   ├── (dashboard)/        # Protected admin pages
-│   │   ├── api/
-│   │   │   ├── auth/           # Login / logout endpoints
-│   │   │   ├── inventory/      # Product CRUD + stock adjustments
-│   │   │   ├── suppliers/      # Supplier CRUD
-│   │   │   ├── quotations/     # Quotation data for PDFs
-│   │   │   └── logs/           # Stock adjustment logs
-│   │   ├── globals.css
-│   │   ├── layout.tsx
-│   │   └── page.tsx
+│   │   ├── (auth)/login/              # Login page & form
+│   │   ├── (dashboard)/               # Authenticated AppShell layout
+│   │   │   ├── page.tsx               # Dashboard (KPIs, low stock, recent logs)
+│   │   │   ├── inventory/             # Inventory CRUD, filters & quick stock
+│   │   │   ├── suppliers/             # Supplier CRUD & linked item counts
+│   │   │   ├── quotations/            # Saved quotes list + /new builder
+│   │   │   └── logs/                  # Stock movement audit trail
+│   │   └── api/
+│   │       ├── auth/{login,logout,me} # Session endpoints
+│   │       ├── dashboard/             # Aggregated KPI endpoint
+│   │       ├── inventory/             # CRUD, categories & /[id]/adjust
+│   │       ├── suppliers/             # Supplier CRUD
+│   │       ├── quotations/            # Quote list, create, status & delete
+│   │       └── logs/                  # Paginated stock logs
 │   ├── components/
-│   │   ├── ui/                 # Reusable UI primitives (buttons, inputs, ...)
-│   │   └── layout/             # Sidebar, header, page shells
-│   ├── lib/                    # DB connection, auth helpers, utilities
-│   ├── models/                 # Mongoose models
-│   └── types/                  # Shared TypeScript types
-├── .env.example                # Environment variable template
-├── eslint.config.mjs
-├── next.config.ts
+│   │   ├── layout/                    # AppShell, collapsible Sidebar, Header (Ctrl+K)
+│   │   └── ui/                        # Button, Input, Badge, Card, Drawer/Modal, Table, Toast
+│   ├── lib/
+│   │   ├── mongodb.ts                 # Global cached Mongoose connection
+│   │   ├── session.ts & auth.ts       # JWT cookie & timing-safe credential helpers
+│   │   ├── api.ts                     # withAuth wrapper & JSON response helpers
+│   │   ├── validations.ts             # Zod schemas
+│   │   ├── pdf.ts                     # A4 PDF quotation generator
+│   │   ├── constants.ts               # Business header info (printed on PDFs)
+│   │   └── seed.ts                    # Optional sample data seeder
+│   ├── models/                        # Supplier, InventoryItem, StockLog, Quotation
+│   ├── types/                         # Shared TypeScript interfaces
+│   └── proxy.ts                       # Next.js 16 route & API protection
+├── .env.example                       # Environment template (safe to commit)
 ├── package.json
 └── tsconfig.json
 ```
 
-> Empty folders contain a `.gitkeep` file so Git tracks them. You can delete it once real files are added.
+---
 
-## 4. Prerequisites
+## Local Setup Instructions
 
-Make sure you have the following installed:
+### 1. Prerequisites
+- **Node.js v20+** (`node -v`)
+- **MongoDB** — either a local MongoDB instance (`mongodb://127.0.0.1:27017/inventory`) or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster.
 
-- **Node.js v20 or newer** — check with `node -v`
-- **npm** (bundled with Node.js) — check with `npm -v`
-- **Git** — check with `git --version`
-- **A MongoDB database**, either:
-  - a local MongoDB server ([install guide](https://www.mongodb.com/docs/manual/installation/)), or
-  - a free cloud cluster on [MongoDB Atlas](https://www.mongodb.com/atlas)
-
-## 5. Local Setup Instructions
-
-**1. Clone the repository** (skip if you already have it locally)
-
-```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
-```
-
-**2. Install dependencies**
+### 2. Install Dependencies
 
 ```bash
 npm install
 ```
 
-**3. Create your local environment file**
+### 3. Configure `.env.local`
+
+Copy the template to `.env.local`:
 
 ```bash
 # macOS / Linux / Git Bash
@@ -113,96 +94,57 @@ cp .env.example .env.local
 Copy-Item .env.example .env.local
 ```
 
-**4. Fill in your credentials**
-
-Open `.env.local` and set a value for each variable (see the [table below](#6-environment-variables)).
-
-**5. Start the development server**
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-**Other useful scripts**
-
-| Command         | What it does                         |
-| --------------- | ------------------------------------ |
-| `npm run dev`   | Start the dev server with hot reload |
-| `npm run lint`  | Run ESLint                           |
-| `npm run build` | Create a production build            |
-| `npm run start` | Run the production build             |
-
-## 6. Environment Variables
-
-| Variable         | Required | Description                                                                 | Example                                       |
-| ---------------- | :------: | --------------------------------------------------------------------------- | --------------------------------------------- |
-| `MONGODB_URI`    | ✅       | MongoDB connection string (local or Atlas).                                 | `mongodb://127.0.0.1:27017/inventory`         |
-| `ADMIN_USERNAME` | ✅       | Username of the single admin account.                                       | `admin`                                       |
-| `ADMIN_PASSWORD` | ✅       | Password of the admin account. Use a strong, unique password.               | `a-very-strong-password`                      |
-| `JWT_SECRET`     | ✅       | Secret key used to sign session cookies. Use at least 32 random characters. | `3f9c...` (64 hex characters)                 |
-
-**Generate a secure `JWT_SECRET`:**
+Generate a random 64-character `JWT_SECRET`:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-or, if you have OpenSSL:
+Fill in `.env.local`:
+
+| Variable         | Description                                                  | Example                                   |
+| ---------------- | ------------------------------------------------------------ | ----------------------------------------- |
+| `MONGODB_URI`    | Local MongoDB or MongoDB Atlas connection string             | `mongodb://127.0.0.1:27017/inventory`     |
+| `ADMIN_USERNAME` | Single admin username                                        | `admin`                                   |
+| `ADMIN_PASSWORD` | Single admin password                                        | `change-me-strong-password`               |
+| `JWT_SECRET`     | Secret key for signing JWT cookies (at least 32 characters)  | Output from the `crypto.randomBytes` cmd  |
+
+### 4. (Optional) Seed Sample Data
+
+Populate sample suppliers, products, stock logs, and a quotation:
 
 ```bash
-openssl rand -hex 32
+npm run seed
+# Or wipe and re-seed:
+npm run seed -- --reset
 ```
 
-> ⚠️ **Never commit `.env.local`.** It is already listed in `.gitignore`. Only `.env.example` (with empty values) is committed.
+*(Even without seeding, every screen renders clean empty states with "Add Your First Item" actions.)*
 
-## 7. Git & GitHub Workflow
-
-**1. Initialize Git** (skip if the folder already has a `.git` directory)
+### 5. Run the App
 
 ```bash
-git init
-git branch -M main
+npm run dev
 ```
 
-**2. Create an empty repository on GitHub**
+Open [http://localhost:3000](http://localhost:3000) and sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
 
-Go to [github.com/new](https://github.com/new), name your repository, and **do not** add a README, `.gitignore`, or license (they already exist locally).
+### Customizing Your PDF Business Header
+Edit `BUSINESS` and `CURRENCY` in [`src/lib/constants.ts`](./src/lib/constants.ts) to customize the company name, address, phone, email, and currency printed on exported quotation PDFs.
 
-**3. Connect the remote**
+---
 
-```bash
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git remote -v   # verify
-```
+## Pushing Safely to GitHub
 
-**4. Make sure secrets are NOT staged**
+`.gitignore` is configured to ignore `.env`, `.env.local`, `.env.*.local`, `node_modules`, `.next`, and `out` while keeping `.env.example`.
 
 ```bash
+# 1. Verify .env.local is ignored and NOT staged
 git status
-git check-ignore -v .env.local   # should print the .gitignore rule that ignores it
-```
+git check-ignore -v .env.local
 
-`.env.local`, `node_modules/`, and `.next/` must **not** appear in the list of files to be committed.
-
-**5. Commit and push**
-
-```bash
+# 2. Stage, commit, and push
 git add .
-git status                       # double-check one more time
-git commit -m "chore: initialize Next.js project scaffolding"
+git commit -m "feat: build minimalist inventory management system prototype"
 git push -u origin main
 ```
-
-> 💡 If you ever accidentally commit a secret, remove it with `git rm --cached .env.local`, commit, and **rotate the leaked credentials** immediately.
-
-## 8. Roadmap
-
-- [x] **Phase 0 — Project setup:** Next.js, TypeScript, Tailwind, ESLint, dependencies, folder scaffolding
-- [ ] **Phase 1 — Auth:** single-admin login with `jose` JWT session cookies and route protection
-- [ ] **Phase 2 — Models:** Mongoose connection + Product, Supplier, StockLog, and Quotation models
-- [ ] **Phase 3 — Suppliers:** supplier CRUD (API + UI)
-- [ ] **Phase 4 — Inventory & Stock Logs:** product CRUD, quick stock adjustments, audit logs, search & filter
-- [ ] **Phase 5 — Dashboard:** overview stats, low-stock alerts, recent activity
-- [ ] **Phase 6 — PDF Quotations:** build quotations and export to PDF with `jspdf` + `jspdf-autotable`
